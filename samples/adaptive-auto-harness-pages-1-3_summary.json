@@ -1,0 +1,32 @@
+{
+  "pdf": "C:\\Users\\chiqu\\Desktop\\Adaptive Auto-Harness- Sustained Self-Improvement for Agentic System.pdf",
+  "model": "PP-OCRv6_tiny",
+  "total_pages": 23,
+  "processed_pages": 3,
+  "pdf2img_time_s": 0.3,
+  "ocr_total_time_s": 9.31,
+  "ocr_avg_time_per_page_s": 3.1,
+  "pages_per_minute": 19.34,
+  "total_lines": 315,
+  "avg_confidence": 0.969,
+  "page_stats": [
+    {
+      "page": 1,
+      "lines": 115,
+      "avg_conf": 0.964,
+      "time_s": 3.3
+    },
+    {
+      "page": 2,
+      "lines": 106,
+      "avg_conf": 0.966,
+      "time_s": 3.15
+    },
+    {
+      "page": 3,
+      "lines": 94,
+      "avg_conf": 0.979,
+      "time_s": 2.85
+    }
+  ]
+}
