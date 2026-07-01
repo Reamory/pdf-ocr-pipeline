@@ -249,3 +249,89 @@ or use the embeddable Python which has compatible runtime.
 ### Slow `pip install` of `paddlepaddle`
 The wheel is 99 MB. First install takes 30-60s on average networks. Subsequent
 installs from cache are instant.
+
+---
+
+## 坑 #8: Corporate firewall (Windows) — can't `git push` over HTTPS
+
+**Symptom** (post-publishing, trying to push a new commit):
+```powershell
+git push origin main
+# hangs forever — TCP handshake to github.com:443 times out
+```
+
+**Root cause**:
+Company firewall blocks or deep-inspects outbound TCP 443 to `github.com`
+specifically, but **SSH port 22 is allowed**. Some corporate environments also
+have a Windows Root CA store that's mostly empty, causing `schannel`-based tools
+(PowerShell `Invoke-WebRequest`, `git` with schannel backend, anything using
+the Windows cert store) to fail cert validation even when HTTPS is reachable.
+
+**Reproduce**:
+```powershell
+Test-NetConnection github.com -Port 443   # may time out
+ssh -T git@github.com                     # works
+```
+
+**Fix (in order of preference):**
+
+1. **Use SSH, not HTTPS, for git remotes.** Set the remote URL once:
+   ```bash
+   git remote set-url origin git@github.com:USER/REPO.git
+   ```
+   Make sure you have:
+   - An SSH key in `~/.ssh/id_ed25519` (or RSA / ECDSA)
+   - The matching public key added at https://github.com/settings/keys
+   - An entry in `~/.ssh/config`:
+     ```
+     Host github.com
+       IdentityFile ~/.ssh/id_ed25519
+       IdentitiesOnly yes
+       AddKeysToAgent yes
+     ```
+
+2. **For REST API / release tooling** (e.g. `gh` CLI):
+   - Download via SSH-clone + build (slow), OR
+   - Bypass Windows Root CA by pointing `SSL_CERT_FILE` and `CURL_CA_BUNDLE`
+     at Git for Windows' built-in Mozilla bundle:
+     ```powershell
+     $env:SSL_CERT_FILE  = "C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt"
+     $env:CURL_CA_BUNDLE = $env:SSL_CERT_FILE
+     ```
+   - Install `gh` via direct download from
+     `https://github.com/cli/cli/releases/download/vX.Y.Z/gh_X.Y.Z_windows_amd64.zip`
+     using Python `urllib` (respects `SSL_CERT_FILE`):
+     ```python
+     import ssl, urllib.request
+     ctx = ssl.create_default_context(
+         cafile=r"C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt")
+     urllib.request.urlopen(URL, context=ctx).read()  # out to a file
+     ```
+   - Then `Expand-Archive` and add to user PATH. `winget install` and `choco
+     install gh` both fail in corp networks because their CDNs are also on 443.
+
+3. **One-shot `gh` auth with a Fine-grained PAT** (expiration 90 days, scope
+   Administration + Contents + Metadata on all your repos):
+   ```powershell
+   $env:GH_TOKEN = "github_pat_xx..."
+   gh auth login --with-token -h github.com    # stdin or env
+   ```
+   Note: `gh` reads `$env:GH_TOKEN` directly without storing. When the session
+   ends, the token is gone from env and not in any file.
+
+**Pitfall within a pitfall — `certutil -addstore -user Root` for each missing
+CA**: this pops a UAC dialog per certificate (≈ 150 moderoot certs in Git's
+bundle), and never finishes unattended. **Do not** try this from a script. Use
+`Import-Certificate` PowerShell cmdlet or a `.NET X509Store.Add()` snippet
+instead — those do NOT prompt.
+
+**Detection script** (run once when first trying to publish):
+```powershell
+Test-NetConnection github.com  -Port 443
+Test-NetConnection github.com  -Port 22   # almost always OK in corp
+Test-NetConnection api.github.com -Port 443
+certutil -store -user Root      # how many certs do you trust?
+```
+
+If only 22 is reachable: SSH-only workflow. If 443 is reachable too: SSH for
+git, HTTPS for REST through `gh`.
