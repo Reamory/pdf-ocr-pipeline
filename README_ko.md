@@ -13,7 +13,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.14-blue)]()
 [![PaddleOCR](https://img.shields.io/badge/PaddleOCR-PP--OCRv6__tiny-FFB300)]()
 
-English: [README.md](README.md) | 简体中文: [README_zh.md](README_zh.md) | 日本語: [README_ja.md](README_ja.md)
+[English](README.md) | [简体中文](README_zh.md) | [日本語](README_ja.md) | **한국어**
 
 ---
 
